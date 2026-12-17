@@ -1,12 +1,16 @@
 #![allow(non_snake_case)]
 
 mod ray;
-mod vectors;
+mod vector;
+mod viewport;
 
+use std::cmp;
 use std::fs;
 use std::io::{self, Write};
 
-use vectors::{Clr3,Pos3};
+use ray::{Ray};
+use vector::{Clr3,Pos3,DVec3};
+use viewport::{Image, Viewport};
 
 fn main() -> Result<(), io::Error> {
     let mut file = fs::OpenOptions::new()
@@ -14,20 +18,25 @@ fn main() -> Result<(), io::Error> {
         .create(true)
         .open("output.ppm")?;
 
-    let imageWidth = 256;
-    let imageHeight = 256;
-    let _ = write!(file, "P3\n{} {}\n255\n", imageWidth, imageHeight)?;
+    // Image and viewport
+    let aspectRatio = 16.0 / 9.0;
+    let imageWidth = 400; 
+    let image = Image {
+        aspectRatio,
+        width: imageWidth,
+        height: cmp::max((imageWidth as f64 / aspectRatio) as i32, 1),  
+    };
+    let viewport = Viewport::new(&image);
 
-    (0..imageHeight).for_each(|j| {
-        println!("Scanlines remaining: {}", imageHeight - j);
-        (0..imageWidth).for_each(|i| {
-            let r = i as f64 / (imageWidth - 1) as f64;
-            let g = j as f64 / (imageHeight - 1) as f64;
-            let b = 0.0;
-            let r = (255.999 * r) as i32;
-            let g = (255.999 * g) as i32;
-            let b = (255.999 * b) as i32;
-            let pixelColor = Clr3::new(r, g, b);
+    let _ = write!(file, "P3\n{} {}\n255\n", image.width, image.height)?;
+
+    (0..image.height).for_each(|j| {
+        println!("Scanlines remaining: {}", image.height - j);
+        (0..image.width).for_each(|i| {
+            let pixelCenter = viewport.upperLeftPixelLoc + (i as f64 * viewport.horDelta) + (j as f64 * viewport.verDelta);
+            let rayDir = pixelCenter - viewport.cameraCenter;
+            let r = Ray::new(&viewport.cameraCenter, &rayDir);
+            let pixelColor = Ray::calcColor(&r);
             let _ = write!(file, "{}\n", pixelColor);
         });
     });
