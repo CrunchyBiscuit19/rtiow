@@ -1,5 +1,3 @@
-use std::ops;
-
 use crate::vector::{Clr3, Pos3, DVec3};
 
 pub struct Ray {
@@ -27,30 +25,6 @@ impl Ray {
     pub fn calcColor(r: &Ray) -> Clr3 {
         let unitDirection = r.getDir().normalize();
         let a = 0.5 * (unitDirection.y + 1.0);
-        (1.0 - a) * Clr3::new(255, 255, 255) + a * Clr3::new(127, 178, 255)
-    }
-}
-
-impl ops::Add<DVec3> for Pos3 { 
-    type Output = Pos3;
-
-    fn add(self, rhs: DVec3) -> Pos3 {
-        Pos3(self.0 + rhs)
-    }
-}
-
-impl ops::Sub<DVec3> for Pos3 { 
-    type Output = Pos3;
-
-    fn sub(self, rhs: DVec3) -> Pos3 {
-        Pos3(self.0 - rhs)
-    }
-}
-
-impl ops::Sub<Pos3> for Pos3 { 
-    type Output = DVec3;
-
-    fn sub(self, rhs: Pos3) -> DVec3 {
-        self.0 - rhs.0
+        (1.0 - a) * Clr3::fromF64(1.0, 1.0, 1.0) + a * Clr3::fromF64(0.5, 0.7, 1.0)
     }
 }

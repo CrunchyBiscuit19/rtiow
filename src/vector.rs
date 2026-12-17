@@ -3,6 +3,25 @@ use std::ops;
 
 pub use glam::{IVec3, f64::DVec3};
 
+macro_rules! impl_op {
+    ($Trait:ident::$method:ident, |$a:ident: $Lhs:ty, $b:ident: $Rhs:ty| -> $Out:ty $body:block) => {
+        impl ops::$Trait<$Rhs> for $Lhs {
+            type Output = $Out;
+            fn $method(self, $b: $Rhs) -> $Out {
+                let $a = self;
+                $body
+            }
+        }
+    };
+}
+
+macro_rules! impl_op_commutative {
+    ($Trait:ident::$method:ident, |$a:ident: $Lhs:ty, $b:ident: $Rhs:ty| -> $Out:ty $body:block) => {
+        impl_op!($Trait::$method, |$a: $Lhs, $b: $Rhs| -> $Out $body);
+        impl_op!($Trait::$method, |$b: $Rhs, $a: $Lhs| -> $Out $body);
+    };
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Clr3(pub IVec3);
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -18,39 +37,23 @@ impl Clr3 {
     pub fn new(x: i32, y: i32, z: i32) -> Clr3 {
         Clr3(IVec3::new(x, y, z))
     }
-}
 
-impl ops::Mul<f64> for Clr3 {
-    type Output = Clr3;
-    fn mul(self, scalar: f64) -> Clr3 {
-        Clr3(IVec3::new(
-            (scalar * self.0.x as f64).floor() as i32,
-            (scalar * self.0.y as f64).floor() as i32,
-            (scalar * self.0.z as f64).floor() as i32,
-        ))
+    pub fn fromF64(x: f64, y: f64, z: f64) -> Clr3 {
+        Clr3((255.999 * DVec3::new(x, y, z)).floor().as_ivec3())
     }
 }
 
-impl ops::Mul<Clr3> for f64 {
-    type Output = Clr3;
-    fn mul(self, color: Clr3) -> Clr3 {
-        Clr3(IVec3::new(
-            (self * color.0.x as f64).floor() as i32,
-            (self * color.0.y as f64).floor() as i32,
-            (self * color.0.z as f64).floor() as i32,
-        ))
-    }
-}
-
-impl ops::Add<Clr3> for Clr3 {
-    type Output = Clr3;
-    fn add(self, color: Clr3) -> Clr3 {
-        Clr3(self.0 + color.0)
-    }
-}
+impl_op!(Add::add, |a: Clr3, b: Clr3| -> Clr3 { Clr3(a.0 + b.0) });
+impl_op_commutative!(Mul::mul, |c: Clr3, s: f64| -> Clr3 {
+    Clr3((c.0.as_dvec3() * s).floor().as_ivec3())
+});
 
 impl Pos3 {
     pub fn new(x: f64, y: f64, z: f64) -> Pos3 {
         Pos3(DVec3::new(x, y, z))
     }
 }
+
+impl_op!(Add::add, |p: Pos3, v: DVec3| -> Pos3 { Pos3(p.0 + v) });
+impl_op!(Sub::sub, |p: Pos3, v: DVec3| -> Pos3 { Pos3(p.0 - v) });
+impl_op!(Sub::sub, |a: Pos3, b: Pos3| -> DVec3 { a.0 - b.0 });
