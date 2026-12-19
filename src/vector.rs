@@ -22,9 +22,9 @@ macro_rules! impl_op_commutative {
     };
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Clr3(pub IVec3);
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Pos3(pub DVec3);
 
 impl fmt::Display for Clr3 {
@@ -39,7 +39,11 @@ impl Clr3 {
     }
 
     pub fn fromF64(x: f64, y: f64, z: f64) -> Clr3 {
-        Clr3((255.999 * DVec3::new(x, y, z)).floor().as_ivec3())
+        Clr3::fromDVec3(DVec3::new(x, y, z))
+    }
+
+    pub fn fromDVec3(v: DVec3) -> Clr3 {
+        Clr3((255.999 * v).floor().as_ivec3())
     }
 }
 
