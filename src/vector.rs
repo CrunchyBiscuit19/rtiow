@@ -52,6 +52,13 @@ impl Clr3 {
 }
 
 impl_op!(Add::add, |a: Clr3, b: Clr3| -> Clr3 { Clr3(a.0 + b.0) });
+
+impl ops::AddAssign for Clr3 {
+    fn add_assign(&mut self, rhs: Clr3) {
+        self.0 += rhs.0;
+    }
+}
+
 impl_op_commutative!(Mul::mul, |c: Clr3, s: f64| -> Clr3 {
     Clr3((c.0.as_dvec3() * s).floor().as_uvec3())
 });

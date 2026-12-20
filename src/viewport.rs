@@ -1,7 +1,9 @@
 use std::io::Write;
+use std::sync::Mutex;
 use std::{fs, io};
 
-use rayon::iter::{IntoParallelIterator, ParallelIterator};
+use rand::prelude::*;
+use rayon::prelude::*;
 
 use crate::hittable::Hittable;
 use crate::ray::Ray;
@@ -27,7 +29,7 @@ pub struct Viewport {
     pub upperLeft: Pos3,
     pub upperLeftPixelLoc: Pos3,
     pub samplesPerPixel: u32,
-    pub pixelSamplesScale: f64,
+    pub pixelCount: u32,
 }
 
 impl Viewport {
@@ -48,6 +50,7 @@ impl Viewport {
             cameraCenter - DVec3::new(0.0, 0.0, focalLength) - horVec / 2.0 - verVec / 2.0;
         let upperLeftPixelLoc = upperLeft + 0.5 * (horDelta + verDelta);
         let samplesPerPixel = 100;
+        let pixelCount = image.width * image.height;
         Viewport {
             image,
             focalLength,
@@ -61,35 +64,35 @@ impl Viewport {
             upperLeft,
             upperLeftPixelLoc,
             samplesPerPixel,
-            pixelSamplesScale: 1.0 / samplesPerPixel as f64
+            pixelCount,
         }
     }
 
     pub fn render(&mut self, hittables: &Hittable) -> Result<(), io::Error> {
-        let pixels: Vec<Clr3> = (0..self.image.width * self.image.height * self.samplesPerPixel)
+        // Map into Clr3 for each sample
+        let contributions: Vec<(Clr3, u32, u32, u32)> = (0..self.pixelCount * self.samplesPerPixel)
             .into_par_iter()
             .map(|n| {
-                let sample = n / (self.image.width * self.image.height);
-                let (i, j) = (sample % self.image.width, sample / self.image.width);
-
-                /* 
-                color pixel_color(0,0,0);
-                for (int sample = 0; sample < samples_per_pixel; sample++) {
-                    ray r = get_ray(i, j);
-                    pixel_color += ray_color(r, world);
-                }
-                */
-                let pixelCenter = self.upperLeftPixelLoc
-                    + (i as f64 * self.horDelta)
-                    + (j as f64 * self.verDelta);
-                let rayDir = pixelCenter - self.cameraCenter;
-                Ray::new(&self.cameraCenter, &rayDir).calcColor(&hittables)
+                let k = n / self.pixelCount; // Each sample
+                let index = n % self.pixelCount; // Pixel within the sample
+                let (i, j) = (index % self.image.width, index / self.image.width);
+                (self.getRay(i, j).calcColor(&hittables), i, j, k)
             })
             .collect();
 
-        // Map into Clr3 for each sample
-        // Fold into Clr3 for each pixel
-
+        // Sample contributions Clr3 into each pixel
+        let pixels: Vec<Mutex<Clr3>> = (0..self.pixelCount)
+            .map(|_| Mutex::new(Clr3::default()))
+            .collect();
+        contributions.into_par_iter().for_each(|(clr, i, j, k)| {
+            let index: usize = (i + j * self.image.width) as usize;
+            let mut pixel = pixels[index].lock().unwrap();
+            *pixel += clr;
+        });
+        let pixels: Vec<Clr3> = pixels
+            .into_par_iter()
+            .map(|pixel| Clr3(pixel.lock().unwrap().0 / self.samplesPerPixel))
+            .collect();
 
         let mut out = io::BufWriter::new(&self.image.file);
         write!(out, "P3\n{} {}\n255\n", self.image.width, self.image.height)?;
@@ -99,5 +102,21 @@ impl Viewport {
         out.flush()?;
 
         Ok(())
+    }
+
+    fn getRay(&self, i: u32, j: u32) -> Ray {
+        let offset = self.samplePoint();
+        let pixelSample = self.upperLeftPixelLoc
+            + ((i as f64 + offset.0.x) * self.horDelta)
+            + ((j as f64 + offset.0.y) * self.verDelta);
+        Ray::new(&self.cameraCenter, &(pixelSample - self.cameraCenter))
+    }
+
+    fn samplePoint(&self) -> Pos3 {
+        Pos3(DVec3::new(
+            rand::random::<f64>() - 0.5,
+            rand::random::<f64>() - 0.5,
+            0.0,
+        ))
     }
 }
