@@ -1,5 +1,6 @@
 use crate::vector::{Clr3, Pos3, DVec3};
 use crate::hittable::{Hittable, HitBy};
+use crate::interval::{Interval};
 
 pub struct Ray {
     origin: Pos3,
@@ -24,7 +25,7 @@ impl Ray {
     }
 
     pub fn calcColor(&self, hittables: &Hittable) -> Clr3 {
-        if let Some(rec) = hittables.hitBy(self, 0.0, f64::INFINITY) {
+        if let Some(rec) = hittables.hitBy(self, Interval { min: 0.0, max: f64::INFINITY}) {
             return Clr3::fromDVec3(0.5 * (rec.normal + 1.0));
         }
 

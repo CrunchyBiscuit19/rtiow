@@ -1,10 +1,13 @@
-use crate::ray::Ray;
+use crate::ray::{Ray};
 use crate::vector::{DVec3, Pos3};
+use crate::interval::{Interval};
 
 use std::sync::{Arc};
 
+use rayon::prelude::*;
+
 pub trait HitBy {
-    fn hitBy(&self, r: &Ray, tMin: f64, tMax: f64) -> Option<HitRecord>;
+    fn hitBy(&self, r: &Ray, interval: Interval) -> Option<HitRecord>;
 }
 
 #[derive(Default, Debug)]
@@ -47,7 +50,7 @@ impl Sphere {
 }
 
 impl HitBy for Sphere {
-    fn hitBy(&self, r: &Ray, tMin: f64, tMax: f64) -> Option<HitRecord> {
+    fn hitBy(&self, r: &Ray, interval: Interval) -> Option<HitRecord> {
         let oc = self.center - *r.getOrigin();
         let a = r.getDir().length_squared();
         let h = r.getDir().dot(oc);
@@ -59,9 +62,9 @@ impl HitBy for Sphere {
 
         let sqrtd = discriminant.sqrt();
         let mut root = (h - sqrtd) / a;
-        if root <= tMin || tMax <= root {
+        if !interval.surroundsEx(root) {
             root = (h + sqrtd) / a;
-            if root <= tMin || tMax <= root {
+            if !interval.surroundsEx(root) {
                 return None;
             }
         }
@@ -94,12 +97,12 @@ impl Hittable {
 }
 
 impl HitBy for Hittable {
-    fn hitBy(&self, r: &Ray, tMin: f64, tMax: f64) -> Option<HitRecord> {
+    fn hitBy(&self, r: &Ray, interval: Interval) -> Option<HitRecord> {
         let mut record: Option<HitRecord> = None;
-        let mut closest: f64 = tMax;
+        let mut closest: f64 = interval.max;
 
         self.objects.iter().for_each(|o| {
-            if let Some(hitRecord) = o.hitBy(r, tMin, closest) {
+            if let Some(hitRecord) = o.hitBy(r, Interval {min: interval.min, max: closest}) {
                 closest = hitRecord.t;
                 record = Some(hitRecord);
             }
