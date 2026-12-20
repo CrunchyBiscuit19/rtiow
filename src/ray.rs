@@ -25,10 +25,11 @@ impl Ray {
     }
 
     pub fn calcColor(&self, hittables: &Hittable) -> Clr3 {
-        if let Some(rec) = hittables.hitBy(self, Interval { min: 0.0, max: f64::INFINITY}) {
+        if let Some(rec) = hittables.hitBy(self, &Interval { min: 0.0, max: f64::INFINITY}) {
             return Clr3::fromDVec3(0.5 * (rec.normal + 1.0));
         }
 
+        // Sky
         let unitDirection = self.getDir().normalize();
         let a = 0.5 * (unitDirection.y + 1.0);
         (1.0 - a) * Clr3::fromF64(1.0, 1.0, 1.0) + a * Clr3::fromF64(0.5, 0.7, 1.0)

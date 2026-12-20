@@ -10,8 +10,8 @@ use crate::vector::{Clr3, DVec3, Pos3};
 #[derive(Debug)]
 pub struct Image {
     pub aspectRatio: f64,
-    pub width: i32,
-    pub height: i32,
+    pub width: u32,
+    pub height: u32,
     pub file: fs::File,
 }
 pub struct Viewport {
@@ -26,6 +26,8 @@ pub struct Viewport {
     pub verDelta: DVec3,
     pub upperLeft: Pos3,
     pub upperLeftPixelLoc: Pos3,
+    pub samplesPerPixel: u32,
+    pub pixelSamplesScale: f64,
 }
 
 impl Viewport {
@@ -45,8 +47,9 @@ impl Viewport {
         let upperLeft =
             cameraCenter - DVec3::new(0.0, 0.0, focalLength) - horVec / 2.0 - verVec / 2.0;
         let upperLeftPixelLoc = upperLeft + 0.5 * (horDelta + verDelta);
+        let samplesPerPixel = 100;
         Viewport {
-            image: image,
+            image,
             focalLength,
             height,
             width,
@@ -57,22 +60,36 @@ impl Viewport {
             verDelta,
             upperLeft,
             upperLeftPixelLoc,
+            samplesPerPixel,
+            pixelSamplesScale: 1.0 / samplesPerPixel as f64
         }
     }
 
     pub fn render(&mut self, hittables: &Hittable) -> Result<(), io::Error> {
-        let pixels: Vec<Clr3> = (0..self.image.width * self.image.height)
+        let pixels: Vec<Clr3> = (0..self.image.width * self.image.height * self.samplesPerPixel)
             .into_par_iter()
             .map(|n| {
-                let (i, j) = (n % self.image.width, n / self.image.width);
+                let sample = n / (self.image.width * self.image.height);
+                let (i, j) = (sample % self.image.width, sample / self.image.width);
+
+                /* 
+                color pixel_color(0,0,0);
+                for (int sample = 0; sample < samples_per_pixel; sample++) {
+                    ray r = get_ray(i, j);
+                    pixel_color += ray_color(r, world);
+                }
+                */
                 let pixelCenter = self.upperLeftPixelLoc
                     + (i as f64 * self.horDelta)
                     + (j as f64 * self.verDelta);
                 let rayDir = pixelCenter - self.cameraCenter;
-                let r = Ray::new(&self.cameraCenter, &rayDir);
-                Ray::calcColor(&r, &hittables)
+                Ray::new(&self.cameraCenter, &rayDir).calcColor(&hittables)
             })
             .collect();
+
+        // Map into Clr3 for each sample
+        // Fold into Clr3 for each pixel
+
 
         let mut out = io::BufWriter::new(&self.image.file);
         write!(out, "P3\n{} {}\n255\n", self.image.width, self.image.height)?;

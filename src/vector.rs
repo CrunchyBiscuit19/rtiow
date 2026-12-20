@@ -1,7 +1,7 @@
 use std::fmt;
 use std::ops;
 
-pub use glam::{IVec3, f64::DVec3};
+pub use glam::{f64::DVec3, UVec3};
 
 macro_rules! impl_op {
     ($Trait:ident::$method:ident, |$a:ident: $Lhs:ty, $b:ident: $Rhs:ty| -> $Out:ty $body:block) => {
@@ -23,7 +23,7 @@ macro_rules! impl_op_commutative {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Clr3(pub IVec3);
+pub struct Clr3(pub UVec3);
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Pos3(pub DVec3);
 
@@ -34,8 +34,8 @@ impl fmt::Display for Clr3 {
 }
 
 impl Clr3 {
-    pub fn new(x: i32, y: i32, z: i32) -> Clr3 {
-        Clr3(IVec3::new(x, y, z))
+    pub fn new(x: u32, y: u32, z: u32) -> Clr3 {
+        Clr3(UVec3::new(x, y, z))
     }
 
     pub fn fromF64(x: f64, y: f64, z: f64) -> Clr3 {
@@ -43,13 +43,17 @@ impl Clr3 {
     }
 
     pub fn fromDVec3(v: DVec3) -> Clr3 {
-        Clr3((255.999 * v).floor().as_ivec3())
+        Clr3(
+            (255.999 * v.clamp(DVec3::new(0.0, 0.0, 0.0), DVec3::new(1.0, 1.0, 1.0)))
+                .floor()
+                .as_uvec3(),
+        )
     }
 }
 
 impl_op!(Add::add, |a: Clr3, b: Clr3| -> Clr3 { Clr3(a.0 + b.0) });
 impl_op_commutative!(Mul::mul, |c: Clr3, s: f64| -> Clr3 {
-    Clr3((c.0.as_dvec3() * s).floor().as_ivec3())
+    Clr3((c.0.as_dvec3() * s).floor().as_uvec3())
 });
 
 impl Pos3 {

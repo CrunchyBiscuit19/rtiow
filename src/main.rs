@@ -25,7 +25,7 @@ fn main() -> Result<(), io::Error> {
     let image = Image {
         aspectRatio,
         width: imageWidth,
-        height: cmp::max((imageWidth as f64 / aspectRatio) as i32, 1),
+        height: cmp::max((imageWidth as f64 / aspectRatio) as u32, 1),
         file: fs::OpenOptions::new()
         .write(true)
         .create(true)

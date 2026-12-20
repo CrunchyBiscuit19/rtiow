@@ -1,13 +1,14 @@
-use crate::ray::{Ray};
+use crate::interval::Interval;
+use crate::ray::Ray;
 use crate::vector::{DVec3, Pos3};
-use crate::interval::{Interval};
 
-use std::sync::{Arc};
+use std::cmp::Ordering;
+use std::sync::Arc;
 
 use rayon::prelude::*;
 
 pub trait HitBy {
-    fn hitBy(&self, r: &Ray, interval: Interval) -> Option<HitRecord>;
+    fn hitBy(&self, r: &Ray, interval: &Interval) -> Option<HitRecord>;
 }
 
 #[derive(Default, Debug)]
@@ -38,6 +39,26 @@ impl HitRecord {
     }
 }
 
+impl Ord for HitRecord {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.t.total_cmp(&other.t)
+    }
+}
+
+impl PartialOrd for HitRecord {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl PartialEq for HitRecord {
+    fn eq(&self, other: &Self) -> bool {
+        self.cmp(other) == Ordering::Equal
+    }
+}
+
+impl Eq for HitRecord {}
+
 pub struct Sphere {
     pub center: Pos3,
     pub radius: f64,
@@ -45,12 +66,12 @@ pub struct Sphere {
 
 impl Sphere {
     pub fn new(center: Pos3, radius: f64) -> Sphere {
-        Sphere {center, radius}
+        Sphere { center, radius }
     }
 }
 
 impl HitBy for Sphere {
-    fn hitBy(&self, r: &Ray, interval: Interval) -> Option<HitRecord> {
+    fn hitBy(&self, r: &Ray, interval: &Interval) -> Option<HitRecord> {
         let oc = self.center - *r.getOrigin();
         let a = r.getDir().length_squared();
         let h = r.getDir().dot(oc);
@@ -84,7 +105,9 @@ pub struct Hittable {
 
 impl Hittable {
     pub fn new() -> Self {
-        Self { objects: Vec::new() }
+        Self {
+            objects: Vec::new(),
+        }
     }
 
     pub fn clear(&mut self) {
@@ -97,17 +120,10 @@ impl Hittable {
 }
 
 impl HitBy for Hittable {
-    fn hitBy(&self, r: &Ray, interval: Interval) -> Option<HitRecord> {
-        let mut record: Option<HitRecord> = None;
-        let mut closest: f64 = interval.max;
-
-        self.objects.iter().for_each(|o| {
-            if let Some(hitRecord) = o.hitBy(r, Interval {min: interval.min, max: closest}) {
-                closest = hitRecord.t;
-                record = Some(hitRecord);
-            }
-        });
-
-        record
+    fn hitBy(&self, r: &Ray, interval: &Interval) -> Option<HitRecord> {
+        self.objects
+            .par_iter()
+            .filter_map(|o| o.hitBy(r, interval))
+            .min()
     }
 }
